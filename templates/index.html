@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WiseMoney</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/style.css') }}"
+    />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <div>
+          <h1>WiseMoney</h1>
+          <p class="muted">A simple view of your transaction.</p>
+        </div>
+      </header>
+
+      <section class="summary-grid">
+        <article class="summary-card">
+          <p class="summary-label">Current balance</p>
+          <p class="summary-value">{{ "{:,.0f}".format(summary.balance) }} ₫</p>
+        </article>
+        <article class="summary-card">
+          <p class="summary-label">Total income</p>
+          <p class="summary-value">{{ "{:,.0f}".format(summary.income) }} ₫</p>
+        </article>
+        <article class="summary-card">
+          <p class="summary-label">Total expenses</p>
+          <p class="summary-value">
+            {{ "{:,.0f}".format(summary.expenses) }} ₫
+          </p>
+        </article>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <h2>Add transaction</h2>
+            <p class="muted">Record money coming in or going out.</p>
+          </div>
+        </div>
+
+        <form action="{{ url_for('add_transaction') }}" method="POST">
+          <div class="type-switch">
+            <label
+              ><input type="radio" name="type" value="expense" checked />
+              Expense</label
+            >
+            <label
+              ><input type="radio" name="type" value="income" /> Income</label
+            >
+          </div>
+
+          <div class="form-grid">
+            <label>
+              Description
+              <input
+                name="title"
+                type="text"
+                maxlength="80"
+                placeholder="e.g. Lunch"
+                required
+              />
+            </label>
+            <label>
+              Amount (VND)
+              <input
+                name="amount"
+                type="number"
+                min="1"
+                step="1"
+                placeholder="35000"
+                required
+              />
+            </label>
+            <label>
+              Category
+              <select name="category" required>
+                <option value="Food">Food</option>
+                <option value="Transportation">Transportation</option>
+                <option value="Education">Education</option>
+                <option value="Entertainment">Entertainment</option>
+                <option value="Shopping">Shopping</option>
+                <option value="Salary">Salary</option>
+                <option value="Other">Other</option>
+              </select>
+            </label>
+            <label>
+              Date
+              <input name="date" type="date" value="{{ today }}" required />
+            </label>
+          </div>
+          <button class="primary-button" type="submit">Add transaction</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading">
+          <div>
+            <h2>Transactions</h2>
+            <p class="muted">{{ transactions|length }} record(s)</p>
+          </div>
+        </div>
+
+        {% if transactions %}
+        <div class="transaction-list">
+          {% for item in transactions %}
+          <article class="transaction-row">
+            <div class="transaction-main">
+              <span class="transaction-symbol">
+                {{ "+" if item.type == "income" else "−" }}
+              </span>
+              <div>
+                <div class="transaction-title">{{ item.title }}</div>
+                <div class="transaction-meta">
+                  {{ item.category }} · {{ item.date }}
+                </div>
+              </div>
+            </div>
+
+            <div class="transaction-right">
+              <div class="transaction-amount">
+                {{ "+" if item.type == "income" else "−" }}{{
+                "{:,.0f}".format(item.amount) }} ₫
+              </div>
+              <div class="transaction-actions">
+                <button
+                  type="button"
+                  class="edit-button"
+                  data-id="{{ item.id }}"
+                  data-title="{{ item.title }}"
+                  data-amount="{{ item.amount }}"
+                  data-type="{{ item.type }}"
+                  data-category="{{ item.category }}"
+                  data-date="{{ item.date }}"
+                >
+                  Edit
+                </button>
+
+                <form
+                  action="{{ url_for('delete_transaction', transaction_id=item.id) }}"
+                  method="POST"
+                  onsubmit="return confirm('Delete this transaction?');"
+                >
+                  <button type="submit">Delete</button>
+                </form>
+              </div>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="empty-state">
+          No transactions yet. Add your first one above.
+        </p>
+        {% endif %}
+      </section>
+
+      <section class="panel hidden" id="edit-panel">
+        <div class="section-heading">
+          <div>
+            <h2>Edit transaction</h2>
+            <p class="muted">Change the selected record.</p>
+          </div>
+        </div>
+        <form id="edit-form" method="POST">
+          <div class="type-switch">
+            <label
+              ><input type="radio" name="type" value="expense" checked />
+              Expense</label
+            >
+            <label
+              ><input type="radio" name="type" value="income" /> Income</label
+            >
+          </div>
+          <div class="form-grid">
+            <label
+              >Description<input
+                id="edit-title"
+                name="title"
+                required
+                maxlength="80"
+            /></label>
+            <label
+              >Amount (VND)<input
+                id="edit-amount"
+                name="amount"
+                type="number"
+                min="1"
+                required
+            /></label>
+            <label>
+              Category
+              <select id="edit-category" name="category">
+                <option>Food</option>
+                <option>Transportation</option>
+                <option>Education</option>
+                <option>Entertainment</option>
+                <option>Shopping</option>
+                <option>Salary</option>
+                <option>Other</option>
+              </select>
+            </label>
+            <label
+              >Date<input id="edit-date" name="date" type="date" required
+            /></label>
+          </div>
+          <button class="primary-button" type="submit">Save changes</button>
+          <button class="text-button" type="button" id="cancel-edit">
+            Cancel
+          </button>
+        </form>
+      </section>
+
+      <footer>
+        <p>WiseMoney · Your data is stored locally in a JSON file.</p>
+        <form
+          action="{{ url_for('clear_transactions') }}"
+          method="POST"
+          onsubmit="return confirm('Delete all transactions?');"
+        >
+          <button class="text-button danger-text" type="submit">
+            Clear all data
+          </button>
+        </form>
+      </footer>
+    </main>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  </body>
+</html>

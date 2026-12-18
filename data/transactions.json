@@ -1,0 +1,18 @@
+[
+    {
+        "id": 1,
+        "title": "lunch",
+        "amount": 10000,
+        "type": "expense",
+        "category": "Transportation",
+        "date": "2026-12-19"
+    },
+    {
+        "id": 2,
+        "title": "night",
+        "amount": 10000,
+        "type": "expense",
+        "category": "Food",
+        "date": "2026-12-19"
+    }
+]
