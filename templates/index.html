@@ -10,32 +10,32 @@
     />
   </head>
   <body>
-    <main class="container">
-      <header class="header">
+    <div class="container">
+      <div class="header">
         <div>
           <h1>WiseMoney</h1>
           <p class="muted">A simple view of your transaction.</p>
         </div>
-      </header>
+      </div>
 
-      <section class="summary-grid">
-        <article class="summary-card">
+      <div class="summary-grid">
+        <div class="summary-card">
           <p class="summary-label">Current balance</p>
           <p class="summary-value">{{ "{:,.0f}".format(summary.balance) }} ₫</p>
-        </article>
-        <article class="summary-card">
+        </div>
+        <div class="summary-card">
           <p class="summary-label">Total income</p>
           <p class="summary-value">{{ "{:,.0f}".format(summary.income) }} ₫</p>
-        </article>
-        <article class="summary-card">
+        </div>
+        <div class="summary-card">
           <p class="summary-label">Total expenses</p>
           <p class="summary-value">
             {{ "{:,.0f}".format(summary.expenses) }} ₫
           </p>
-        </article>
-      </section>
+        </div>
+      </div>
 
-      <section class="panel">
+      <div class="panel">
         <div class="section-heading">
           <div>
             <h2>Add transaction</h2>
@@ -95,9 +95,9 @@
           </div>
           <button class="primary-button" type="submit">Add transaction</button>
         </form>
-      </section>
+      </div>
 
-      <section class="panel">
+      <div class="panel">
         <div class="section-heading">
           <div>
             <h2>Transactions</h2>
@@ -108,7 +108,7 @@
         {% if transactions %}
         <div class="transaction-list">
           {% for item in transactions %}
-          <article class="transaction-row">
+          <div class="transaction-row">
             <div class="transaction-main">
               <span class="transaction-symbol">
                 {{ "+" if item.type == "income" else "−" }}
@@ -116,7 +116,7 @@
               <div>
                 <div class="transaction-title">{{ item.title }}</div>
                 <div class="transaction-meta">
-                  {{ item.category }} · {{ item.date }}
+                  {{ item.category }} * {{ item.date }}
                 </div>
               </div>
             </div>
@@ -149,7 +149,7 @@
                 </form>
               </div>
             </div>
-          </article>
+          </div>
           {% endfor %}
         </div>
         {% else %}
@@ -157,9 +157,9 @@
           No transactions yet. Add your first one above.
         </p>
         {% endif %}
-      </section>
+      </div>
 
-      <section class="panel hidden" id="edit-panel">
+      <div class="panel hidden" id="edit-panel">
         <div class="section-heading">
           <div>
             <h2>Edit transaction</h2>
@@ -213,9 +213,9 @@
             Cancel
           </button>
         </form>
-      </section>
+      </div>
 
-      <footer>
+      <div class="footer">
         <p>WiseMoney · Your data is stored locally in a JSON file.</p>
         <form
           action="{{ url_for('clear_transactions') }}"
@@ -226,8 +226,8 @@
             Clear all data
           </button>
         </form>
-      </footer>
-    </main>
+      </div>
+    </div>
 
     <script src="{{ url_for('static', filename='js/app.js') }}"></script>
   </body>

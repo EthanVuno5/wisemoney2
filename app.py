@@ -1,4 +1,4 @@
-import json
+import sqlite3
 from pathlib import Path
 from datetime import date
 
@@ -6,39 +6,72 @@ from flask import Flask, jsonify, redirect, render_template, request, url_for
 
 app = Flask(__name__)
 
-DATA_FILE = Path(__file__).parent / "data" / "transactions.json"
+DB_FILE = Path(__file__).parent / "data" / "transactions.db"
+
+
+def get_connection():
+    """Open a SQLite connection and ensure the transactions table exists."""
+    DB_FILE.parent.mkdir(exist_ok=True)
+    conn = sqlite3.connect(DB_FILE)
+    conn.row_factory = sqlite3.Row
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS transactions (
+            id INTEGER PRIMARY KEY,
+            title TEXT NOT NULL,
+            amount INTEGER NOT NULL,
+            type TEXT NOT NULL,
+            category TEXT NOT NULL,
+            date TEXT NOT NULL
+        )
+        """
+    )
+    return conn
 
 
 def load_transactions():
-    """Read transactions from the JSON file."""
-    if not DATA_FILE.exists():
-        return []
-
+    """Read transactions from the SQLite database."""
+    conn = get_connection()
     try:
-        with DATA_FILE.open("r", encoding="utf-8") as file:
-            return json.load(file)
-    except (json.JSONDecodeError, OSError):
-        return []
+        rows = conn.execute(
+            "SELECT id, title, amount, type, category, date FROM transactions"
+        ).fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()
 
 
 def save_transactions(transactions):
-    """Write transactions to the JSON file."""
-    DATA_FILE.parent.mkdir(exist_ok=True)
-
-    with DATA_FILE.open("w", encoding="utf-8") as file:
-        json.dump(transactions, file, indent=4, ensure_ascii=False)
+    """Write transactions to the SQLite database."""
+    conn = get_connection()
+    try:
+        with conn:
+            conn.execute("DELETE FROM transactions")
+            conn.executemany(
+                """
+                INSERT INTO transactions (id, title, amount, type, category, date)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        item["id"],
+                        item["title"],
+                        item["amount"],
+                        item["type"],
+                        item["category"],
+                        item["date"],
+                    )
+                    for item in transactions
+                ],
+            )
+    finally:
+        conn.close()
 
 
 def get_summary(transactions):
     """Calculate income, expenses, and balance."""
-    income = sum(
-        item["amount"] for item in transactions
-        if item["type"] == "income"
-    )
-    expenses = sum(
-        item["amount"] for item in transactions
-        if item["type"] == "expense"
-    )
+    income = sum(item["amount"] for item in transactions if item["type"] == "income")
+    expenses = sum(item["amount"] for item in transactions if item["type"] == "expense")
 
     return {
         "income": income,
@@ -95,7 +128,8 @@ def add_transaction():
         "id": max(
             (item["id"] for item in transactions),
             default=0,
-        ) + 1,
+        )
+        + 1,
         "title": title,
         "amount": amount,
         "type": transaction_type,
@@ -113,10 +147,7 @@ def add_transaction():
 def delete_transaction(transaction_id):
     transactions = load_transactions()
 
-    transactions = [
-        item for item in transactions
-        if item["id"] != transaction_id
-    ]
+    transactions = [item for item in transactions if item["id"] != transaction_id]
 
     save_transactions(transactions)
     return redirect(url_for("index"))

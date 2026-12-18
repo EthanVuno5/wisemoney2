@@ -19,7 +19,7 @@ button, input, select {
     margin: 48px auto;
 }
 
-.header, .section-heading, footer, .transaction-row, .transaction-main {
+.header, .section-heading, .footer, .transaction-row, .transaction-main {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -229,13 +229,13 @@ button {
     display: none;
 }
 
-footer {
+.footer {
     color: #737373;
     font-size: 12px;
     gap: 12px;
 }
 
-footer p {
+.footer p {
     margin: 0;
 }
 
@@ -256,7 +256,7 @@ footer p {
         align-items: flex-start;
     }
 
-    footer {
+    .footer {
         align-items: flex-start;
         flex-direction: column;
     }
