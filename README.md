@@ -1,11 +1,11 @@
-# WiseMoney — Python Edition
+# WiseMoney2
 
 A beginner-friendly money tracker built with Flask, HTML, CSS, and a small amount of JavaScript.
 
 Python handles:
 - Adding transactions
 - Editing and deleting transactions
-- Reading and writing JSON data
+- Reading and writing SQLite database records (`data/transactions.db`)
 - Calculating income, expenses, and balance
 - Validating submitted form data
 
@@ -16,7 +16,15 @@ JavaScript is only used to show and populate the edit form.
 - Python 3.9+
 - pip
 
-## Run on macOS or Linux
+## Run with `uv` (recommended)
+
+```bash
+uv venv
+uv pip install -r requirements.txt
+uv run python app.py
+```
+
+## Run on macOS or Linux (with `pip`)
 
 ```bash
 python3 -m venv .venv
@@ -41,10 +49,10 @@ Open http://127.0.0.1:5000
 Transactions are saved in:
 
 ```text
-data/transactions.json
+data/transactions.db
 ```
 
-You can open this file in a text editor to inspect the stored records. Back it up if the data matters.
+You can inspect it with a SQLite viewer (such as DB Browser for SQLite or VS Code's SQLite extension). Back it up if the data matters.
 
 ## Project structure
 
@@ -53,7 +61,7 @@ wisemoney-python/
 ├── app.py
 ├── requirements.txt
 ├── data/
-│   └── transactions.json
+│   └── transactions.db
 ├── templates/
 │   └── index.html
 └── static/
@@ -62,5 +70,3 @@ wisemoney-python/
     └── js/
         └── app.js
 ```
-
-This is a local learning project. It is not designed for multiple users or simultaneous writes.

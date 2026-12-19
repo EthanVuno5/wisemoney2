@@ -10,14 +10,13 @@ DB_FILE = Path(__file__).parent / "data" / "transactions.db"
 
 
 def get_connection():
-    """Open a SQLite connection and ensure the transactions table exists."""
     DB_FILE.parent.mkdir(exist_ok=True)
     conn = sqlite3.connect(DB_FILE)
     conn.row_factory = sqlite3.Row
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS transactions (
-            id INTEGER PRIMARY KEY,
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
             amount INTEGER NOT NULL,
             type TEXT NOT NULL,
@@ -30,143 +29,40 @@ def get_connection():
 
 
 def load_transactions():
-    """Read transactions from the SQLite database."""
     conn = get_connection()
     try:
         rows = conn.execute(
-            "SELECT id, title, amount, type, category, date FROM transactions"
+            """
+            SELECT id, title, amount, type, category, date
+            FROM transactions
+            ORDER BY date DESC, id DESC
+            """
         ).fetchall()
         return [dict(row) for row in rows]
     finally:
         conn.close()
 
 
-def save_transactions(transactions):
-    """Write transactions to the SQLite database."""
+def execute_write(query, params=()):
     conn = get_connection()
     try:
         with conn:
-            conn.execute("DELETE FROM transactions")
-            conn.executemany(
-                """
-                INSERT INTO transactions (id, title, amount, type, category, date)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                [
-                    (
-                        item["id"],
-                        item["title"],
-                        item["amount"],
-                        item["type"],
-                        item["category"],
-                        item["date"],
-                    )
-                    for item in transactions
-                ],
-            )
+            conn.execute(query, params)
     finally:
         conn.close()
 
 
-def get_summary(transactions):
-    """Calculate income, expenses, and balance."""
-    income = sum(item["amount"] for item in transactions if item["type"] == "income")
-    expenses = sum(item["amount"] for item in transactions if item["type"] == "expense")
-
-    return {
-        "income": income,
-        "expenses": expenses,
-        "balance": income - expenses,
-    }
-
-
-@app.route("/")
-def index():
-    transactions = load_transactions()
-    summary = get_summary(transactions)
-
-    return render_template(
-        "index.html",
-        transactions=sorted(
-            transactions,
-            key=lambda item: (item["date"], item["id"]),
-            reverse=True,
-        ),
-        summary=summary,
-        today=date.today().isoformat(),
-    )
-
-
-@app.route("/transactions", methods=["POST"])
-def add_transaction():
-    title = request.form.get("title", "").strip()
-    amount_text = request.form.get("amount", "").strip()
-    transaction_type = request.form.get("type", "")
-    category = request.form.get("category", "").strip()
-    transaction_date = request.form.get("date", "").strip()
-
-    if not title or len(title) > 80:
-        return redirect(url_for("index"))
+def parse_transaction_form(form):
+    title = form.get("title", "").strip()
+    amount_text = form.get("amount", "").strip()
+    transaction_type = form.get("type", "")
+    category = form.get("category", "").strip()
+    transaction_date = form.get("date", "").strip()
 
     try:
         amount = int(amount_text)
     except ValueError:
-        return redirect(url_for("index"))
-
-    if amount <= 0:
-        return redirect(url_for("index"))
-
-    if transaction_type not in ("income", "expense"):
-        return redirect(url_for("index"))
-
-    if not category or not transaction_date:
-        return redirect(url_for("index"))
-
-    transactions = load_transactions()
-
-    new_transaction = {
-        "id": max(
-            (item["id"] for item in transactions),
-            default=0,
-        )
-        + 1,
-        "title": title,
-        "amount": amount,
-        "type": transaction_type,
-        "category": category,
-        "date": transaction_date,
-    }
-
-    transactions.append(new_transaction)
-    save_transactions(transactions)
-
-    return redirect(url_for("index"))
-
-
-@app.route("/transactions/<int:transaction_id>/delete", methods=["POST"])
-def delete_transaction(transaction_id):
-    transactions = load_transactions()
-
-    transactions = [item for item in transactions if item["id"] != transaction_id]
-
-    save_transactions(transactions)
-    return redirect(url_for("index"))
-
-
-@app.route("/transactions/<int:transaction_id>/edit", methods=["POST"])
-def edit_transaction(transaction_id):
-    transactions = load_transactions()
-
-    title = request.form.get("title", "").strip()
-    amount_text = request.form.get("amount", "").strip()
-    transaction_type = request.form.get("type", "")
-    category = request.form.get("category", "").strip()
-    transaction_date = request.form.get("date", "").strip()
-
-    try:
-        amount = int(amount_text)
-    except ValueError:
-        return redirect(url_for("index"))
+        return None
 
     if (
         not title
@@ -176,24 +72,88 @@ def edit_transaction(transaction_id):
         or not category
         or not transaction_date
     ):
+        return None
+
+    return (title, amount, transaction_type, category, transaction_date)
+
+
+def get_summary():
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) AS income,
+                COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS expenses
+            FROM transactions
+            """
+        ).fetchone()
+        income = row["income"]
+        expenses = row["expenses"]
+        return {
+            "income": income,
+            "expenses": expenses,
+            "balance": income - expenses,
+        }
+    finally:
+        conn.close()
+
+
+@app.route("/")
+def index():
+    transactions = load_transactions()
+    summary = get_summary()
+
+    return render_template(
+        "index.html",
+        transactions=transactions,
+        summary=summary,
+        today=date.today().isoformat(),
+    )
+
+
+@app.route("/transactions", methods=["POST"])
+def add_transaction():
+    parsed = parse_transaction_form(request.form)
+    if parsed is None:
         return redirect(url_for("index"))
 
-    for item in transactions:
-        if item["id"] == transaction_id:
-            item["title"] = title
-            item["amount"] = amount
-            item["type"] = transaction_type
-            item["category"] = category
-            item["date"] = transaction_date
-            break
+    execute_write(
+        """
+        INSERT INTO transactions (title, amount, type, category, date)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        parsed,
+    )
+    return redirect(url_for("index"))
 
-    save_transactions(transactions)
+
+@app.route("/transactions/<int:transaction_id>/delete", methods=["POST"])
+def delete_transaction(transaction_id):
+    execute_write("DELETE FROM transactions WHERE id = ?", (transaction_id,))
+    return redirect(url_for("index"))
+
+
+@app.route("/transactions/<int:transaction_id>/edit", methods=["POST"])
+def edit_transaction(transaction_id):
+    parsed = parse_transaction_form(request.form)
+    if parsed is None:
+        return redirect(url_for("index"))
+
+    execute_write(
+        """
+        UPDATE transactions
+        SET title = ?, amount = ?, type = ?, category = ?, date = ?
+        WHERE id = ?
+        """,
+        (*parsed, transaction_id),
+    )
     return redirect(url_for("index"))
 
 
 @app.route("/transactions/clear", methods=["POST"])
 def clear_transactions():
-    save_transactions([])
+    execute_write("DELETE FROM transactions")
     return redirect(url_for("index"))
 
 
